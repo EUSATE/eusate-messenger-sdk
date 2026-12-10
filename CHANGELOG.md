@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-10
+
 ### Launcher brand colour
 
 #### Added
@@ -175,7 +177,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Sandboxed iframe with restricted permissions
 - httpOnly cookie session management in chatbot-core
 
-[Unreleased]: https://github.com/EUSATE/eusate-messenger-sdk/compare/v0.2.7...HEAD
+[Unreleased]: https://github.com/EUSATE/eusate-messenger-sdk/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/EUSATE/eusate-messenger-sdk/releases/tag/v0.3.0
 [0.2.7]: https://github.com/EUSATE/eusate-messenger-sdk/releases/tag/v0.2.7
 [0.2.6]: https://github.com/EUSATE/eusate-messenger-sdk/releases/tag/v0.2.6
 [0.2.5]: https://github.com/EUSATE/eusate-messenger-sdk/releases/tag/v0.2.5
