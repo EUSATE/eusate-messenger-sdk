@@ -6,7 +6,12 @@ import {
   EusateEnvironment,
   ENVIRONMENT_URLS,
   minifyCSS,
+  isHexColour,
+  AppearanceData,
 } from './utils'
+
+// must differ from the chat iframe's id (#eusate-chat-widget)
+const STYLE_TAG_ID = 'eusate-chat-widget-styles'
 
 const CHAT_WIDGET_STYLE = minifyCSS(`
   #eusate-chat-widget-container {
@@ -74,11 +79,11 @@ const CHAT_WIDGET_STYLE = minifyCSS(`
 `)
 const CHAT_ICON_SVG = `
     <svg width="18" height="18" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <path fill-rule="evenodd" clip-rule="evenodd" d="M1.33323 16.0002C1.33323 7.90016 7.8999 1.3335 15.9999 1.3335C24.0999 1.3335 30.6666 7.90016 30.6666 16.0002C30.6666 24.1002 24.0999 30.6668 15.9999 30.6668H0.26123L4.08256 24.5522C2.29012 22.0613 1.32813 19.0689 1.33323 16.0002ZM15.9172 10.0002C15.21 10.0002 14.5317 10.2811 14.0316 10.7812C13.5315 11.2813 13.2506 11.9596 13.2506 12.6668V13.4082H10.5839V12.6668C10.5839 11.2523 11.1458 9.89579 12.146 8.89559C13.1462 7.8954 14.5027 7.3335 15.9172 7.3335C17.3317 7.3335 18.6883 7.8954 19.6885 8.89559C20.6887 9.89579 21.2506 11.2523 21.2506 12.6668V14.0068L20.8026 14.4042L17.2506 17.5615V19.3335H14.5839V16.3642L15.0306 15.9668L18.5839 12.8082V12.6668C18.5839 11.9596 18.3029 11.2813 17.8028 10.7812C17.3028 10.2811 16.6245 10.0002 15.9172 10.0002ZM14.5839 24.0002V21.3335H17.2506V24.0002H14.5839Z" fill="white"/>
+        <path fill-rule="evenodd" clip-rule="evenodd" d="M1.33323 16.0002C1.33323 7.90016 7.8999 1.3335 15.9999 1.3335C24.0999 1.3335 30.6666 7.90016 30.6666 16.0002C30.6666 24.1002 24.0999 30.6668 15.9999 30.6668H0.26123L4.08256 24.5522C2.29012 22.0613 1.32813 19.0689 1.33323 16.0002ZM15.9172 10.0002C15.21 10.0002 14.5317 10.2811 14.0316 10.7812C13.5315 11.2813 13.2506 11.9596 13.2506 12.6668V13.4082H10.5839V12.6668C10.5839 11.2523 11.1458 9.89579 12.146 8.89559C13.1462 7.8954 14.5027 7.3335 15.9172 7.3335C17.3317 7.3335 18.6883 7.8954 19.6885 8.89559C20.6887 9.89579 21.2506 11.2523 21.2506 12.6668V14.0068L20.8026 14.4042L17.2506 17.5615V19.3335H14.5839V16.3642L15.0306 15.9668L18.5839 12.8082V12.6668C18.5839 11.9596 18.3029 11.2813 17.8028 10.7812C17.3028 10.2811 16.6245 10.0002 15.9172 10.0002ZM14.5839 24.0002V21.3335H17.2506V24.0002H14.5839Z" fill="currentColor"/>
     </svg>`
 const CHEVRON_DOWN_SVG = `
     <svg width="18" height="18" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <path d="M39.8402 17.8999L26.8002 30.9399C25.2602 32.4799 22.7402 32.4799 21.2002 30.9399L8.16016 17.8999" stroke="white" stroke-width="4" stroke-miterlimit="10" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M39.8402 17.8999L26.8002 30.9399C25.2602 32.4799 22.7402 32.4799 21.2002 30.9399L8.16016 17.8999" stroke="currentColor" stroke-width="4" stroke-miterlimit="10" stroke-linecap="round" stroke-linejoin="round"/>
     </svg>`
 const FAB_STYLE = minifyCSS(`
   body {
@@ -99,7 +104,7 @@ const FAB_STYLE = minifyCSS(`
     background-color: #0a0a0a;
     border-radius: 50%;
     cursor: pointer;
-    color: white;
+    color: #ffffff;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -135,7 +140,10 @@ class EusateMessenger {
   private chatOrigin: string = ''
   private fabClickHandler: (() => void) | null = null
   private messageHandler: ((evt: MessageEvent) => void) | null = null
+  private domReadyHandler: (() => void) | null = null
   private initTimeout: NodeJS.Timeout | null = null
+  private initMessageTimeout: NodeJS.Timeout | null = null
+  private fabRetryTimeout: NodeJS.Timeout | null = null
 
   private constructor(config: MessengerConfig) {
     this.apiKey = config?.apiKey.trim()
@@ -176,7 +184,18 @@ class EusateMessenger {
       throw new Error(ERROR_MESSAGES.NO_API_KEY)
     }
 
-    EusateMessenger.instance = new EusateMessenger(config)
+    const instance = new EusateMessenger(config)
+    // A failed setup destroys the instance from inside the constructor, so
+    // only keep instances that survived it; otherwise init could never be
+    // retried without a page reload.
+    if (!instance.isDestroyed) {
+      EusateMessenger.instance = instance
+    }
+    return instance
+  }
+
+  /** The live instance, or null when not initialised. Never throws. */
+  static getExistingInstance(): EusateMessenger | null {
     return EusateMessenger.instance
   }
 
@@ -190,8 +209,12 @@ class EusateMessenger {
       if (document.body) {
         document.body.appendChild(this.container)
       } else {
-        document.addEventListener('DOMContentLoaded', () => {
+        this.domReadyHandler = () => {
+          this.domReadyHandler = null
           document.body.appendChild(this.container)
+        }
+        document.addEventListener('DOMContentLoaded', this.domReadyHandler, {
+          once: true,
         })
       }
     } catch (error) {
@@ -218,12 +241,12 @@ class EusateMessenger {
     this.chatIframe.id = 'eusate-chat-widget'
     this.chatIframe.src = this.chatUrl
 
-    let style = document.querySelector('#eusate-chat-widget')
+    let style = document.getElementById(STYLE_TAG_ID)
 
     // create style tag on page's head
     if (!style) {
       style = document.createElement('style')
-      style.id = 'eusate-chat-widget'
+      style.id = STYLE_TAG_ID
       document.head.append(style)
     }
 
@@ -244,7 +267,11 @@ class EusateMessenger {
   }
 
   private handleChatIframeLoad = (): void => {
-    setTimeout(() => {
+    // the iframe can fire load more than once; never stack timers
+    this.clearInitTimers()
+
+    this.initMessageTimeout = setTimeout(() => {
+      this.initMessageTimeout = null
       const message: MessageObjectType = {
         type: POST_MESSAGE_TYPES.INIT,
         data: {
@@ -257,10 +284,22 @@ class EusateMessenger {
     }, 1000) // this is to allow the react app load up
 
     this.initTimeout = setTimeout(() => {
-      if (!this.isInitialized) {
+      this.initTimeout = null
+      if (!this.chatInitialized) {
         this.handleError(new Error(ERROR_MESSAGES.INIT_TIMEOUT))
       }
     }, 10 * 1000)
+  }
+
+  private clearInitTimers = (): void => {
+    if (this.initMessageTimeout) {
+      clearTimeout(this.initMessageTimeout)
+      this.initMessageTimeout = null
+    }
+    if (this.initTimeout) {
+      clearTimeout(this.initTimeout)
+      this.initTimeout = null
+    }
   }
 
   private handleIframeError = (): void => {
@@ -270,6 +309,7 @@ class EusateMessenger {
   private setupMessageHandlers = (): void => {
     this.messageHandler = (evt: MessageEvent) => {
       if (evt.origin !== this.chatOrigin) return
+      if (!evt.data || typeof evt.data !== 'object') return
 
       switch (evt.data.type) {
         case POST_MESSAGE_TYPES.READY:
@@ -286,10 +326,24 @@ class EusateMessenger {
         case POST_MESSAGE_TYPES.CLOSE_CHAT:
           this.close()
           break
+
+        case POST_MESSAGE_TYPES.APPEARANCE:
+          this.applyAppearance(evt.data.data)
+          break
       }
     }
 
     window.addEventListener('message', this.messageHandler, false)
+  }
+
+  private applyAppearance = (data: unknown): void => {
+    if (!data || typeof data !== 'object') return
+
+    const { brand_colour, on_brand_colour } = data as Partial<AppearanceData>
+    if (!isHexColour(brand_colour) || !isHexColour(on_brand_colour)) return
+
+    this.fab.style.backgroundColor = brand_colour
+    this.fab.style.color = on_brand_colour
   }
 
   private handleReady = (): void => {
@@ -320,9 +374,14 @@ class EusateMessenger {
   }
 
   private loadFab = () => {
+    this.fabRetryTimeout = null
+    // READY can arrive more than once (e.g. the chat app reloads); build the
+    // launcher only once so it never gets a second click handler
+    if (this.isDestroyed || this.fabClickHandler) return
+
     const doc = this.fabIframe.contentDocument
     if (!doc) {
-      setTimeout(() => this.loadFab(), 100)
+      this.fabRetryTimeout = setTimeout(() => this.loadFab(), 100)
       return
     }
 
@@ -413,12 +472,18 @@ class EusateMessenger {
     }
 
     // clear timeouts
-    if (this.initTimeout) {
-      clearTimeout(this.initTimeout)
-      this.initTimeout = null
+    this.clearInitTimers()
+    if (this.fabRetryTimeout) {
+      clearTimeout(this.fabRetryTimeout)
+      this.fabRetryTimeout = null
     }
 
     // Remove event listeners
+    if (this.domReadyHandler) {
+      document.removeEventListener('DOMContentLoaded', this.domReadyHandler)
+      this.domReadyHandler = null
+    }
+
     if (this.messageHandler) {
       window.removeEventListener('message', this.messageHandler, false)
       this.messageHandler = null
@@ -448,7 +513,7 @@ class EusateMessenger {
     this.isDestroyed = true
 
     // remove css styles
-    document.querySelector('#eusate-chat-widget')?.remove()
+    document.getElementById(STYLE_TAG_ID)?.remove()
   }
 }
 

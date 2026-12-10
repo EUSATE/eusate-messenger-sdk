@@ -7,6 +7,50 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Launcher brand colour
+
+#### Added
+
+- Handling for the `EUSATE_APPEARANCE` postMessage from the chat widget origin — the launcher button now takes `brand_colour` as its background and `on_brand_colour` as its icon colour; payloads where either value is not a 6-digit hex colour (e.g. `#12C485`) are ignored, and the launcher keeps its default black/white look until a valid message arrives
+- `isHexColour` utility in `utils/helpers` — type guard that accepts only `#RRGGBB` strings
+- `AppearanceData` internal type describing the `EUSATE_APPEARANCE` payload (not exported from the package public API)
+
+#### Changed
+
+- Launcher icons (`CHAT_ICON_SVG`, `CHEVRON_DOWN_SVG`) now use `currentColor` instead of hard-coded `white`, so they follow the button's `color`; the default FAB colour is now declared as `#ffffff` (no visual change)
+
+#### Fixed
+
+- Messages from the widget origin whose `data` is `null` or not an object are now ignored instead of throwing on `evt.data.type`
+
+### SDK lifecycle fixes
+
+#### Fixed
+
+- The 10-second initialisation timeout now fires: it checked the always-truthy `isInitialized` method instead of the `chatInitialized` flag, so `onError` never received `INIT_TIMEOUT`. If the chat app does not send `EUSATE_READY` within 10 seconds of loading, the widget is now torn down and `onError` is called
+- A second `EUSATE_READY` (e.g. the chat app reloading) no longer breaks the launcher: the FAB is built once, so it keeps a single click handler and a single stylesheet instead of opening and closing on the same click
+- A failed setup no longer leaves a destroyed instance stored as the singleton; `init()` can be called again without a page reload
+- `destroy()` before `DOMContentLoaded` no longer leaves an orphaned widget on the page: the pending `DOMContentLoaded` listener is now removed
+- The FAB setup no longer retries every 100ms forever after `destroy()`
+- The 1000ms `EUSATE_INIT` delay is now cleared on `destroy()`, and a repeated chat iframe `load` no longer stacks init timers
+- `Eusate.open()`, `close()` and `destroy()` called before `init()` now warn `NOT_INIT_YET` instead of logging a misleading "API Key is required" error
+
+#### Changed
+
+- The injected widget `<style>` tag id is now `eusate-chat-widget-styles`; it previously shared the id `eusate-chat-widget` with the chat iframe
+- `EusateMessenger.getExistingInstance()` returns the live instance or `null` without throwing; the public API uses it instead of `getInstance()` for calls made after `init()`
+
+### Test suite
+
+#### Added
+
+- Vitest test suite (jsdom) in `tests/`, covering the utilities, the public API, the messenger lifecycle and the launcher brand colour; run with `npm test`, `npm run test:watch` or `npm run test:coverage`
+- `tsconfig.test.json` for type-checking the tests separately from the build
+
+#### Changed
+
+- `npm run lint` and `npm run type-check` now also cover `tests/` and `vitest.config.ts`
+
 ## [0.2.7] - 2026-06-26
 
 ### Added
