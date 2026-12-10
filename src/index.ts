@@ -33,43 +33,50 @@ const Eusate: EusateMessengerSDK = {
   },
   open: () => {
     if (typeof window === 'undefined') return
+    const instance = EusateMessenger.getExistingInstance()
+    if (!instance) {
+      console.warn(ERROR_MESSAGES.NOT_INIT_YET)
+      return
+    }
     try {
-      EusateMessenger.getInstance().open()
+      instance.open()
     } catch (error) {
       console.error(ERROR_MESSAGES.ERROR, error)
     }
   },
   close: () => {
     if (typeof window === 'undefined') return
+    const instance = EusateMessenger.getExistingInstance()
+    if (!instance) {
+      console.warn(ERROR_MESSAGES.NOT_INIT_YET)
+      return
+    }
     try {
-      EusateMessenger.getInstance().close()
+      instance.close()
     } catch (error) {
       console.error(ERROR_MESSAGES.ERROR, error)
     }
   },
   destroy: () => {
     if (typeof window === 'undefined') return
+    const instance = EusateMessenger.getExistingInstance()
+    if (!instance) {
+      console.warn(ERROR_MESSAGES.NOT_INIT_YET)
+      return
+    }
     try {
-      EusateMessenger.getInstance().destroy()
+      instance.destroy()
     } catch (error) {
       console.error(ERROR_MESSAGES.ERROR, error)
     }
   },
   isInitialized: () => {
     if (typeof window === 'undefined') return false
-    try {
-      return EusateMessenger.getInstance().isInitialized()
-    } catch {
-      return false
-    }
+    return EusateMessenger.getExistingInstance()?.isInitialized() ?? false
   },
   isOpen: () => {
     if (typeof window === 'undefined') return false
-    try {
-      return EusateMessenger.getInstance().isOpen()
-    } catch {
-      return false
-    }
+    return EusateMessenger.getExistingInstance()?.isOpen() ?? false
   },
   version: PROD_CONFIG.VERSION,
 }

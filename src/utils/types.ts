@@ -24,6 +24,11 @@ export type MessageObjectType<T = unknown> = {
   timestamp: number
 }
 
+export type AppearanceData = {
+  brand_colour: string
+  on_brand_colour: string
+}
+
 export interface EusateMessengerSDK {
   init: (config: string | MessengerConfig) => void
   open: () => void

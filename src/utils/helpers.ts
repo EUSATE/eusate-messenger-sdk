@@ -12,3 +12,6 @@ export const minifyCSS = (css: string): string =>
     .replace(/\s+/g, ' ')
     .replace(/\s*([{};])\s*/g, '$1')
     .trim()
+
+export const isHexColour = (value: unknown): value is string =>
+  typeof value === 'string' && /^#[0-9A-Fa-f]{6}$/.test(value)

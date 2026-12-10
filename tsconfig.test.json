@@ -1,0 +1,16 @@
+{
+  // Type-checks the tests and vitest.config.ts. Kept separate from
+  // tsconfig.json so the Rollup TypeScript plugin's rootDir (src) and the
+  // dist/_types layout are unaffected.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "target": "ES2020",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "noEmit": true,
+    "resolveJsonModule": true,
+    "skipLibCheck": true,
+    "types": ["node"]
+  },
+  "include": ["src", "tests", "vitest.config.ts"]
+}
